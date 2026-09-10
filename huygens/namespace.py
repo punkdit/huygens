@@ -62,7 +62,14 @@ st_arrow = [deco.earrow]
 st_marrow = [deco.marrow]
 
 orange = color.rgb(0.8, 0.2, 0.0)
+
 st_arrow = [deco.earrow()]
+st_Arrow = [deco.earrow.large]
+st_ARrow = [deco.earrow.Large]
+st_ARRow = [deco.earrow.LArge]
+st_ARROw = [deco.earrow.LARge]
+st_ARROW = [deco.earrow.LARGe]
+
 st_rarrow = [deco.earrow(reverse=True)]
 
 thin = style.linewidth.thin
