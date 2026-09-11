@@ -1531,6 +1531,8 @@ class Cell2(Atom):
 
     DEBUG = False
     pip_color = black
+    pip_stroke = None # untested XXX
+    pip_lw = 0.03  # untested XXX
     pip_radius = 0.08
     pip_cvs = None
     cone = 0.6 # closer to 1. is more cone-like
@@ -1557,6 +1559,8 @@ class Cell2(Atom):
         kw["DEBUG"] = self.DEBUG
         kw["weight"] = self.weight
         kw["pip_color"] = self.pip_color
+        kw["pip_stroke"] = self.pip_stroke
+        kw["pip_lw"] = self.pip_lw
         kw["pip_radius"] = self.pip_radius
         kw["pip_cvs"] = self.pip_cvs
         kw["cone"] = self.cone
@@ -1769,8 +1773,10 @@ class _Cell2(Cell2, Render):
 
         if self.pip_cvs is not None:
             view.add_cvs(Mat(self.pip), self.pip_cvs)
-        elif self.pip_color is not None:
-            view.add_circle(Mat(self.pip), self.pip_radius, fill=self.pip_color)
+        elif self.pip_color is not None or self.pip_stroke is not None:
+            view.add_circle(Mat(self.pip), 
+                self.pip_radius, lw=self.pip_lw, 
+                fill=self.pip_color, stroke=self.pip_stroke)
 
 #    # XXX can't we do this by setting attr's and calling .render() ?
 #    def render_boundary(self, view, src=True, tgt=True):
