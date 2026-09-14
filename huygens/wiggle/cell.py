@@ -1586,6 +1586,8 @@ class Cell2(Atom):
         if self.level != other.level:
             self, other = Atom.elevate(self, other)
             return self.__lshift__(other)
+        # TODO: extrude self/other with units if needed XXX ???
+        assert self.h_units == other.h_units, (self.h_units, other.h_units)
         return HCell2([self, other])
 
     def __mul__(self, other):
