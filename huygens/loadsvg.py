@@ -7,7 +7,7 @@ Does not work on all svg files, but seems good enough for text.
 """
 
 from cairosvg.parser import Tree
-from cairosvg.surface import Surface
+from cairosvg.surface import Surface, cairo
 
 from huygens.argv import argv
 from huygens import back
@@ -39,6 +39,7 @@ class DummySurf(Surface):
         self.stroke_and_fill = True
 
         self.tree_cache = {(tree.url, tree.get('id')): tree}
+        self.reference_count = 0
 
         self.markers = {}
         self.gradients = {}
@@ -56,6 +57,18 @@ class DummySurf(Surface):
 
         self.paths = self.context.paths
 
+    def draw(self, node):
+        super().draw(node)
+        if not self.stroke_and_fill and self.paths.get(node.get("id")) is node:
+            # CairoSVG draws the clip definition as a group, then calls clip()
+            # after restoring its transform. A single shape can supply its
+            # fill rule directly. Multiple shapes need a union of their areas.
+            shape = node
+            while len(shape.children) == 1:
+                shape = shape.children[0]
+            if not shape.children and shape.get("clip-rule") == "evenodd":
+                self.context.clip_rule = cairo.FILL_RULE_EVEN_ODD
+
 
 class SkipColors(Flatten):
     def set_source_rgba(self, r, g, b, a):
@@ -64,7 +77,8 @@ class SkipColors(Flatten):
 
 def loadsvg(name, dpi=72., keep_colors=True):
     assert name.endswith(".svg")
-    s = open(name).read()
+    with open(name, "rb") as svg_file:
+        s = svg_file.read()
     tree = Tree(bytestring=s)
     if keep_colors:
         context = Flatten()

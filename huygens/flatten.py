@@ -8,6 +8,8 @@ to just a few primitives, such as move_to line_to and curve_to.
 import sys
 from math import sin, cos, pi
 
+import cairo
+
 from huygens import argv
 from huygens import back
 from huygens.base import Context, SCALE_CM_TO_POINT
@@ -16,10 +18,45 @@ from huygens.base import Context, SCALE_CM_TO_POINT
 
 class Flatten(Context):
 
+    # Cairo saves graphics state, but the current path survives a restore.
+    save_attrs = ["matrix", "linewidth", "fill_rule"]
+
     def __init__(self):
         Context.__init__(self)
         self.path = back.Compound()
         self.paths = []
+        self._scopes = [self.paths]
+        self.fill_rule = cairo.FILL_RULE_WINDING
+        self.clip_rule = cairo.FILL_RULE_WINDING
+
+    def save(self):
+        super().save()
+        self._scopes.append([])
+
+    def restore(self):
+        super().restore()
+        items = self._scopes.pop()
+        if any(isinstance(item, back.Clip) for item in items):
+            # Compound restores Cairo state when this group finishes drawing.
+            self._scopes[-1].append(back.Compound(items))
+        else:
+            self._scopes[-1].extend(items)
+
+    def new_path(self):
+        self.path = back.Compound()
+        self.pos = None
+
+    def rectangle(self, x, y, width, height):
+        self.move_to(x, y)
+        self.line_to(x + width, y)
+        self.line_to(x + width, y + height)
+        self.line_to(x, y + height)
+        self.close_path()
+
+    def clip(self):
+        self._scopes[-1].append(back.Clip(self.path, self.clip_rule))
+        self.clip_rule = cairo.FILL_RULE_WINDING
+        self.new_path()
 
     def move_to(self, x, y):
         x = x/SCALE_CM_TO_POINT # scale to cm units
@@ -135,20 +172,20 @@ class Flatten(Context):
     def stroke(self):
         deco = back.Stroke()
         self.path.append(deco)
-        self.paths.append(self.path)
-        self.path = back.Compound()
-        self.pos = None
+        self._scopes[-1].append(self.path)
+        self.new_path()
 
     def fill_preserve(self):
+        self.path.append(back.FillRule(self.fill_rule))
         deco = back.FillPreserve()
         self.path.append(deco)
 
     def fill(self):
+        self.path.append(back.FillRule(self.fill_rule))
         deco = back.Fill()
         self.path.append(deco)
-        self.paths.append(self.path)
-        self.path = back.Compound()
-        self.pos = None
+        self._scopes[-1].append(self.path)
+        self.new_path()
 
     def set_line_cap(self, arg):
         import cairo
@@ -163,8 +200,7 @@ class Flatten(Context):
         pass
 
     def set_fill_rule(self, arg):
-        print("TODO: Flatten.set_fill_rule", arg)
-        self.set_fill_rule = self.ignore
+        self.fill_rule = arg
 
 
 def test():

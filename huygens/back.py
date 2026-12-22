@@ -961,11 +961,30 @@ class FillPreserve(Deco):
 
 
 class Clip(Deco):
+    def __init__(self, path=None, fill_rule=None):
+        self.path = path
+        self.fill_rule = fill_rule
+
     def on_decorate(self, pre, item, post):
         post.append(self)
 
     def process_cairo(self, cxt):
+        if self.path is not None:
+            self.path.process_cairo(cxt)
+        if self.fill_rule is not None:
+            previous_rule = cxt.get_fill_rule()
+            cxt.set_fill_rule(self.fill_rule)
         cxt.clip()
+        if self.fill_rule is not None:
+            cxt.set_fill_rule(previous_rule)
+
+
+class FillRule(Deco):
+    def __init__(self, rule):
+        self.rule = rule
+
+    def process_cairo(self, cxt):
+        cxt.set_fill_rule(self.rule)
 
 
 class Showpage(Item):
