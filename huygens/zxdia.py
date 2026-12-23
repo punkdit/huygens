@@ -2,12 +2,34 @@
 
 """Draw phase-free ZX diagrams at explicit canvas coordinates."""
 
+from math import atan2, cos, hypot, pi, sin, tau
+
 from huygens.front import Canvas, color, path
 
 
 # Match the spider palette in qcc-tutorial/render.py.
 red = color.rgb(0.910, 0.647, 0.647)
 green = color.rgb(0.847, 0.937, 0.847)
+
+
+def spaced_angles(angles):
+    """Fit equally spaced directions to angles sorted in circular order."""
+    count = len(angles)
+    step = tau / count
+    best_error = float("inf")
+    best_angles = None
+    # Try each cut of the circle so the fit can cross the -pi/pi boundary.
+    for cut in range(count):
+        ordered = angles[cut:] + [angle + tau for angle in angles[:cut]]
+        rotation = sum(angle - index * step
+                       for index, angle in enumerate(ordered)) / count
+        fitted = [rotation + index * step for index in range(count)]
+        error = sum(((actual - target + pi) % tau - pi) ** 2
+                    for actual, target in zip(fitted, ordered))
+        if error < best_error:
+            best_error = error
+            best_angles = fitted[count - cut:] + fitted[:count - cut]
+    return best_angles
 
 
 class Node:
@@ -39,7 +61,7 @@ class Link:
         self.src = src
         self.tgt = tgt
 
-    def render(self, cvs, dx0=None, dy0=0, dx1=None, dy1=0):
+    def render(self, cvs, dx0=None, dy0=None, dx1=None, dy1=None):
         """Draw a cubic with control points offset from its endpoints."""
         x0, y0 = self.src.x, self.src.y
         x1, y1 = self.tgt.x, self.tgt.y
@@ -47,6 +69,10 @@ class Link:
             dx0 = (x1 - x0) / 2
         if dx1 is None:
             dx1 = (x0 - x1) / 2
+        if dy0 is None:
+            dy0 = (y1 - y0) / 2
+        if dy1 is None:
+            dy1 = (y0 - y1) / 2
         wire = path.curve(x0, y0, x0 + dx0, y0 + dy0,
                          x1 + dx1, y1 + dy1, x1, y1)
         cvs.stroke(wire)
@@ -81,9 +107,25 @@ class Diagram:
         return link
 
     def render(self) -> Canvas:
+        incident = {node: [] for node in self.nodes}
+        offsets = {link: [None, None] for link in self.links}
+        for link in self.links:
+            for end, node, other in ((0, link.src, link.tgt), (1, link.tgt, link.src)):
+                dx, dy = other.x - node.x, other.y - node.y
+                incident[node].append((atan2(dy, dx), link, end, hypot(dx, dy) / 2))
+        for node, ends in incident.items():
+            if not ends:
+                continue
+            ends.sort(key=lambda end: end[0])
+            angles = [end[0] for end in ends]
+            if not isinstance(node, Port):
+                angles = spaced_angles(angles)
+            for angle, (_, link, end, length) in zip(angles, ends):
+                offsets[link][end] = (length * cos(angle), length * sin(angle))
         cvs = Canvas()
         for link in self.links:
-            link.render(cvs)
+            src_offset, tgt_offset = offsets[link]
+            link.render(cvs, *src_offset, *tgt_offset)
         for node in self.nodes:
             node.render(cvs)
         return cvs
