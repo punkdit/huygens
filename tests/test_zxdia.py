@@ -8,6 +8,30 @@ from huygens.zxdia import Diagram, Link, spaced_angles
 
 
 class WireLayoutTests(unittest.TestCase):
+    def test_axis_ports_at_both_wire_ends(self):
+        for kind in ("hport", "vport"):
+            for x, y in ((2, 1), (-2, 1), (-2, -1), (2, -1)):
+                for port_is_source in (True, False):
+                    with self.subTest(kind=kind, x=x, y=y, source=port_is_source):
+                        dia = Diagram()
+                        port = getattr(dia, kind)(0, 0)
+                        spider = dia.red(x, y)
+                        if port_is_source:
+                            port.link(spider)
+                        else:
+                            spider.link(port)
+                        with patch.object(Link, "render") as render:
+                            dia.render()
+                        offsets = render.call_args.args[1:]
+                        dx, dy = offsets[:2] if port_is_source else offsets[2:]
+                        length = hypot(x, y) / 2
+                        if kind == "hport":
+                            self.assertAlmostEqual(dx, length if x > 0 else -length)
+                            self.assertAlmostEqual(dy, 0)
+                        else:
+                            self.assertAlmostEqual(dx, 0)
+                            self.assertAlmostEqual(dy, length if y > 0 else -length)
+
     def test_fit_across_angle_wrap(self):
         # Already evenly spaced, including two directions near -pi/pi.
         angles = sorted([3.0, 3.0 - tau / 3, 3.0 - 2 * tau / 3])

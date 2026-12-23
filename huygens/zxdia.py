@@ -49,10 +49,29 @@ class Node:
     def link(self, other) -> "Link":
         return self.dia.link(self, other)
 
+    def wire_angles(self, angles):
+        """Return outward tangents for neighbour directions in circular order."""
+        return spaced_angles(angles)
+
 
 class Port(Node):
     def render(self, cvs):
         pass
+
+    def wire_angles(self, angles):
+        return angles
+
+
+class HPort(Port):
+    def wire_angles(self, angles):
+        """Point horizontally towards each neighbour."""
+        return [0 if abs(angle) <= pi / 2 else pi for angle in angles]
+
+
+class VPort(Port):
+    def wire_angles(self, angles):
+        """Point vertically towards each neighbour."""
+        return [pi / 2 if angle >= 0 else -pi / 2 for angle in angles]
 
 
 class Link:
@@ -99,6 +118,16 @@ class Diagram:
         self.nodes.append(port)
         return port
 
+    def hport(self, x, y) -> HPort:
+        port = HPort(self, x, y)
+        self.nodes.append(port)
+        return port
+
+    def vport(self, x, y) -> VPort:
+        port = VPort(self, x, y)
+        self.nodes.append(port)
+        return port
+
     def link(self, src: Node, tgt: Node) -> Link:
         if src.dia is not self or tgt.dia is not self:
             raise ValueError("Both nodes must belong to this diagram")
@@ -117,9 +146,7 @@ class Diagram:
             if not ends:
                 continue
             ends.sort(key=lambda end: end[0])
-            angles = [end[0] for end in ends]
-            if not isinstance(node, Port):
-                angles = spaced_angles(angles)
+            angles = node.wire_angles([end[0] for end in ends])
             for angle, (_, link, end, length) in zip(angles, ends):
                 offsets[link][end] = (length * cos(angle), length * sin(angle))
         cvs = Canvas()
