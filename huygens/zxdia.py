@@ -1,3 +1,5 @@
+#!/usr/bin/env python3
+
 """Draw phase-free ZX diagrams at explicit canvas coordinates."""
 
 from huygens.front import Canvas, color, path
@@ -11,7 +13,7 @@ green = color.rgb(0.847, 0.937, 0.847)
 class Node:
     radius = 0.2
 
-    def __init__(self, dia, x, y, colour):
+    def __init__(self, dia, x, y, colour=None):
         self.dia = dia
         self.x = x
         self.y = y
@@ -24,6 +26,11 @@ class Node:
 
     def link(self, other) -> "Link":
         return self.dia.link(self, other)
+
+
+class Port(Node):
+    def render(self, cvs):
+        pass
 
 
 class Link:
@@ -61,6 +68,11 @@ class Diagram:
     def red(self, x, y) -> Node:
         return self._node(x, y, red)
 
+    def port(self, x, y) -> Port:
+        port = Port(self, x, y)
+        self.nodes.append(port)
+        return port
+
     def link(self, src: Node, tgt: Node) -> Link:
         if src.dia is not self or tgt.dia is not self:
             raise ValueError("Both nodes must belong to this diagram")
@@ -83,10 +95,12 @@ def test():
     upper = dia.red(2, 0.7)
     lower = dia.red(2, -0.7)
     right = dia.green(4, 0)
+    dia.port(-1, 0).link(left)
     left.link(upper)
     left.link(lower)
     upper.link(right)
     lower.link(right)
+    right.link(dia.port(5, 0))
     dia.render().writePDFfile("zxdia.pdf")
 
 
